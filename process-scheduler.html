@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CPU Process Scheduling Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<style>
+/* ============================================================
+   CSS VARIABLES & RESET
+   ============================================================ */
+:root {
+  --bg:        #0b0e1a;
+  --surface:   #111627;
+  --card:      #161d31;
+  --border:    #1e2a45;
+  --accent:    #4f8ef7;
+  --accent2:   #a259ff;
+  --green:     #2dd4a0;
+  --yellow:    #f7c948;
+  --red:       #f76f6f;
+  --text:      #e2e8f5;
+  --muted:     #8896b3;
+  --font-mono: 'Space Mono', monospace;
+  --font-body: 'DM Sans', sans-serif;
+  --radius:    10px;
+  --transition: 0.2s ease;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--font-body);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  line-height: 1.6;
+}
+
+/* ============================================================
+   SCROLLBAR
+   ============================================================ */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+/* ============================================================
+   HEADER
+   ============================================================ */
+header {
+  padding: 28px 40px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: linear-gradient(180deg, #0d1220 0%, var(--bg) 100%);
+  position: sticky; top: 0; z-index: 100;
+  backdrop-filter: blur(10px);
+}
+.logo {
+  width: 38px; height: 38px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-radius: 8px;
+  display: grid; place-items: center;
+  font-size: 18px; flex-shrink: 0;
+}
+h1 { font-family: var(--font-mono); font-size: 1.15rem; letter-spacing: -0.02em; }
+h1 span { color: var(--accent); }
+.header-tag {
+  margin-left: auto;
+  font-size: 0.7rem; color: var(--muted);
+  font-family: var(--font-mono);
+  border: 1px solid var(--border);
+  padding: 3px 10px; border-radius: 20px;
+}
+
+/* ============================================================
+   LAYOUT
+   ============================================================ */
+.main { max-width: 1300px; margin: 0 auto; padding: 32px 24px; }
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 24px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .grid-2 { grid-template-columns: 1fr; }
+  header { padding: 18px 20px; }
+  .main { padding: 20px 16px; }
+}
+
+/* ============================================================
+   CARDS
+   ============================================================ */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+}
+.card-title {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-bottom: 18px;
+  display: flex; align-items: center; gap: 8px;
+}
+.card-title::before {
+  content: '';
+  display: inline-block;
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* ============================================================
+   FORM ELEMENTS
+   ============================================================ */
+label {
+  font-size: 0.78rem;
+  color: var(--muted);
+  display: block;
+  margin-bottom: 5px;
+  font-weight: 500;
+}
+input, select {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  padding: 9px 12px;
+  outline: none;
+  transition: border-color var(--transition);
+  -webkit-appearance: none;
+  appearance: none;
+}
+input:focus, select:focus { border-color: var(--accent); }
+input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+.form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.form-field { display: flex; flex-direction: column; }
+
+/* SELECT custom arrow */
+.select-wrap { position: relative; }
+.select-wrap::after {
+  content: '▾';
+  position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+  color: var(--muted); pointer-events: none; font-size: 0.8rem;
+}
+
+/* ============================================================
+   BUTTONS
+   ============================================================ */
+.btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  border: none; border-radius: 8px;
+  font-family: var(--font-body); font-weight: 600;
+  cursor: pointer; transition: all var(--transition);
+  font-size: 0.88rem; padding: 10px 18px;
+}
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #fff;
+}
+.btn-primary:hover { opacity: 0.88; transform: translateY(-1px); }
+.btn-secondary {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+.btn-danger {
+  background: rgba(247,111,111,0.12);
+  border: 1px solid rgba(247,111,111,0.3);
+  color: var(--red);
+}
+.btn-danger:hover { background: rgba(247,111,111,0.22); }
+.btn-sm { padding: 5px 12px; font-size: 0.78rem; }
+.btn-full { width: 100%; justify-content: center; }
+.btn-group { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+
+/* ============================================================
+   PROCESS TABLE
+   ============================================================ */
+.process-list { margin-top: 18px; }
+.process-list table {
+  width: 100%; border-collapse: collapse; font-size: 0.82rem;
+}
+.process-list th {
+  color: var(--muted); font-family: var(--font-mono); font-size: 0.65rem;
+  text-align: left; padding: 7px 10px;
+  text-transform: uppercase; letter-spacing: 0.08em;
+  border-bottom: 1px solid var(--border);
+}
+.process-list td {
+  padding: 9px 10px; border-bottom: 1px solid rgba(30,42,69,0.5);
+  vertical-align: middle;
+}
+.process-list tr:last-child td { border-bottom: none; }
+.process-list tr:hover td { background: rgba(79,142,247,0.04); }
+.pid-badge {
+  display: inline-block;
+  padding: 2px 8px; border-radius: 4px;
+  font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700;
+  color: #fff;
+}
+
+/* ============================================================
+   ALGORITHM CONFIG
+   ============================================================ */
+.algo-config { margin-top: 14px; }
+.quantum-field { display: none; }
+.quantum-field.show { display: block; }
+.algo-note {
+  font-size: 0.75rem; color: var(--muted);
+  background: rgba(79,142,247,0.07);
+  border: 1px solid rgba(79,142,247,0.15);
+  border-radius: 6px; padding: 9px 12px; margin-top: 10px;
+  line-height: 1.5;
+}
+
+/* ============================================================
+   RESULTS PANEL
+   ============================================================ */
+.results { display: flex; flex-direction: column; gap: 22px; }
+
+/* GANTT CHART */
+.gantt-wrap { overflow-x: auto; padding-bottom: 8px; }
+.gantt-chart {
+  display: flex; align-items: flex-end; gap: 0;
+  min-width: max-content;
+  position: relative; padding-bottom: 26px;
+}
+.gantt-bar {
+  position: relative;
+  min-width: 40px;
+  height: 48px;
+  border-radius: 5px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700;
+  color: #fff; cursor: default; margin-right: 2px;
+  transition: transform 0.15s ease;
+  border: 1px solid rgba(255,255,255,0.08);
+  flex-shrink: 0;
+  animation: barIn 0.3s ease forwards;
+  opacity: 0; transform: scaleY(0.5);
+  transform-origin: bottom;
+}
+@keyframes barIn {
+  to { opacity: 1; transform: scaleY(1); }
+}
+.gantt-bar:hover { transform: scaleY(1.06) translateY(-2px); z-index: 2; }
+.gantt-bar .time-label {
+  position: absolute; bottom: -22px; left: 0;
+  font-size: 0.6rem; color: var(--muted); font-family: var(--font-mono);
+}
+.gantt-bar.idle {
+  background: rgba(136,150,179,0.15);
+  border: 1px dashed rgba(136,150,179,0.25);
+  color: var(--muted);
+}
+.gantt-bar:last-child .time-end {
+  position: absolute; bottom: -22px; right: -4px;
+  font-size: 0.6rem; color: var(--muted); font-family: var(--font-mono);
+}
+
+/* STATS TABLE */
+.stats-table {
+  width: 100%; border-collapse: collapse; font-size: 0.84rem;
+}
+.stats-table th {
+  color: var(--muted); font-family: var(--font-mono); font-size: 0.62rem;
+  text-transform: uppercase; letter-spacing: 0.08em;
+  text-align: left; padding: 8px 12px;
+  border-bottom: 1px solid var(--border); background: var(--surface);
+}
+.stats-table th:first-child { border-radius: 6px 0 0 0; }
+.stats-table th:last-child  { border-radius: 0 6px 0 0; text-align: right; }
+.stats-table td {
+  padding: 10px 12px; border-bottom: 1px solid rgba(30,42,69,0.5);
+  vertical-align: middle;
+}
+.stats-table td:last-child { text-align: right; }
+.stats-table tr:last-child td { border-bottom: none; }
+.stats-table tr:hover td { background: rgba(79,142,247,0.04); }
+
+/* AVERAGES */
+.avg-row {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 12px; margin-top: 2px;
+}
+.avg-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px; padding: 16px 18px;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.avg-label { font-size: 0.72rem; color: var(--muted); }
+.avg-value { font-family: var(--font-mono); font-size: 1.4rem; font-weight: 700; }
+.avg-value.green { color: var(--green); }
+.avg-value.blue  { color: var(--accent); }
+
+/* EMPTY STATE */
+.empty-state {
+  text-align: center; padding: 52px 24px; color: var(--muted);
+}
+.empty-state .icon { font-size: 2.5rem; margin-bottom: 12px; }
+.empty-state p { font-size: 0.88rem; }
+
+/* ============================================================
+   COMPARE PANEL
+   ============================================================ */
+.compare-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 14px; margin-top: 4px;
+}
+.compare-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px; padding: 16px;
+  cursor: pointer; transition: border-color var(--transition);
+}
+.compare-card:hover { border-color: var(--accent); }
+.compare-card.active { border-color: var(--accent); background: rgba(79,142,247,0.06); }
+.compare-card h4 { font-family: var(--font-mono); font-size: 0.78rem; margin-bottom: 12px; }
+.compare-bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; font-size: 0.75rem; }
+.compare-bar-label { width: 28px; color: var(--muted); flex-shrink: 0; }
+.compare-bar-track { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+.compare-bar-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+.compare-bar-val { width: 36px; text-align: right; color: var(--text); font-family: var(--font-mono); font-size: 0.72rem; }
+
+/* ============================================================
+   TABS
+   ============================================================ */
+.tabs { display: flex; gap: 4px; margin-bottom: 20px; flex-wrap: wrap; }
+.tab {
+  padding: 7px 16px; border-radius: 6px; font-size: 0.82rem; font-weight: 500;
+  cursor: pointer; border: 1px solid transparent;
+  color: var(--muted); transition: all var(--transition);
+  background: none;
+}
+.tab.active {
+  background: rgba(79,142,247,0.12);
+  border-color: rgba(79,142,247,0.3);
+  color: var(--accent);
+}
+.tab:hover:not(.active) { color: var(--text); }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+.toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 999; display: flex; flex-direction: column; gap: 8px; }
+.toast {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 8px; padding: 12px 18px; font-size: 0.84rem;
+  display: flex; align-items: center; gap: 10px;
+  animation: toastIn 0.25s ease;
+  max-width: 300px;
+}
+@keyframes toastIn { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.toast.error { border-color: rgba(247,111,111,0.4); }
+.toast.success { border-color: rgba(45,212,160,0.4); }
+
+/* ============================================================
+   STEP ANIMATION
+   ============================================================ */
+.step-controls {
+  display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap;
+}
+.step-info {
+  font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted);
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 6px; padding: 6px 12px; min-width: 160px;
+}
+progress {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 4px; margin-top: 2px; border-radius: 2px; border: none;
+}
+progress::-webkit-progress-bar { background: var(--border); border-radius: 2px; }
+progress::-webkit-progress-value { background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">⚙️</div>
+  <h1>CPU <span>Scheduler</span> Simulator</h1>
+  <div class="header-tag">OS Concepts Lab</div>
+</header>
+
+<div class="main">
+  <div class="grid-2">
+
+    <!-- ===================== LEFT PANEL ===================== -->
+    <div class="left-panel">
+
+      <!-- ADD PROCESS -->
+      <div class="card">
+        <div class="card-title">Add Process</div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Process ID</label>
+            <input type="text" id="in-pid" placeholder="P1" maxlength="6" />
+          </div>
+          <div class="form-field">
+            <label>Arrival Time</label>
+            <input type="number" id="in-arrival" placeholder="0" min="0" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label>Burst Time</label>
+            <input type="number" id="in-burst" placeholder="5" min="1" />
+          </div>
+          <div class="form-field">
+            <label>Priority <small style="color:var(--muted)">(lower = higher)</small></label>
+            <input type="number" id="in-priority" placeholder="1" min="1" />
+          </div>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-primary" onclick="addProcess()">＋ Add Process</button>
+          <button class="btn btn-secondary" onclick="loadSample()">📋 Sample Data</button>
+          <button class="btn btn-danger" onclick="clearAll()">✕ Clear All</button>
+        </div>
+
+        <!-- PROCESS LIST -->
+        <div class="process-list" id="process-list">
+          <table>
+            <thead>
+              <tr>
+                <th>PID</th><th>Arrival</th><th>Burst</th><th>Priority</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="process-tbody"></tbody>
+          </table>
+        </div>
+        <div id="no-process" style="text-align:center;color:var(--muted);font-size:0.8rem;padding:14px 0;display:none">
+          No processes added yet.
+        </div>
+      </div>
+
+      <!-- ALGORITHM CONFIG -->
+      <div class="card" style="margin-top:18px">
+        <div class="card-title">Algorithm</div>
+        <div class="form-field" style="margin-bottom:14px">
+          <label>Select Algorithm</label>
+          <div class="select-wrap">
+            <select id="algo-select" onchange="onAlgoChange()">
+              <option value="fcfs">FCFS — First Come First Serve</option>
+              <option value="sjf_np">SJF — Non-Preemptive</option>
+              <option value="sjf_p">SJF — Preemptive (SRTF)</option>
+              <option value="rr">Round Robin</option>
+              <option value="priority_np">Priority — Non-Preemptive</option>
+              <option value="priority_p">Priority — Preemptive</option>
+            </select>
+          </div>
+        </div>
+        <div class="quantum-field" id="quantum-field">
+          <label>Time Quantum</label>
+          <input type="number" id="in-quantum" placeholder="2" min="1" value="2" />
+        </div>
+        <div class="algo-note" id="algo-note"></div>
+        <div style="margin-top:16px">
+          <button class="btn btn-primary btn-full" onclick="runSimulation()">▶ Run Simulation</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================== RIGHT PANEL ===================== -->
+    <div class="right-panel">
+      <div class="tabs" id="main-tabs">
+        <button class="tab active" data-tab="simulation" onclick="switchTab('simulation')">📊 Simulation</button>
+        <button class="tab" data-tab="compare" onclick="switchTab('compare')">⚖️ Compare All</button>
+      </div>
+
+      <!-- SIMULATION TAB -->
+      <div class="tab-content active" id="tab-simulation">
+        <div id="results-empty" class="card">
+          <div class="empty-state">
+            <div class="icon">🖥️</div>
+            <p>Add processes and click <strong>Run Simulation</strong> to see results.</p>
+          </div>
+        </div>
+        <div id="results-output" class="results" style="display:none">
+
+          <!-- Gantt Chart -->
+          <div class="card">
+            <div class="card-title">Gantt Chart
+              <span id="gantt-algo-label" style="margin-left:auto;color:var(--accent);font-size:0.7rem"></span>
+            </div>
+            <!-- Step controls -->
+            <div class="step-controls" id="step-controls">
+              <button class="btn btn-secondary btn-sm" onclick="stepPrev()">◀ Prev</button>
+              <button class="btn btn-primary btn-sm" id="btn-play" onclick="togglePlay()">▶ Play</button>
+              <button class="btn btn-secondary btn-sm" onclick="stepNext()">Next ▶</button>
+              <div class="step-info" id="step-info">Step 0 / 0</div>
+              <button class="btn btn-secondary btn-sm" onclick="showAllSteps()">Show All</button>
+            </div>
+            <progress id="step-progress" value="0" max="100"></progress>
+            <div style="margin-top:14px">
+              <div class="gantt-wrap">
+                <div class="gantt-chart" id="gantt-chart"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Statistics Table -->
+          <div class="card">
+            <div class="card-title">Process Statistics</div>
+            <div style="overflow-x:auto">
+              <table class="stats-table">
+                <thead>
+                  <tr>
+                    <th>PID</th>
+                    <th>Arrival</th>
+                    <th>Burst</th>
+                    <th>Completion</th>
+                    <th>Turnaround</th>
+                    <th>Waiting</th>
+                  </tr>
+                </thead>
+                <tbody id="stats-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Averages -->
+          <div class="avg-row">
+            <div class="avg-card">
+              <div class="avg-label">Avg Waiting Time</div>
+              <div class="avg-value green" id="avg-wt">—</div>
+            </div>
+            <div class="avg-card">
+              <div class="avg-label">Avg Turnaround Time</div>
+              <div class="avg-value blue" id="avg-tat">—</div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- COMPARE TAB -->
+      <div class="tab-content" id="tab-compare">
+        <div class="card">
+          <div class="card-title">Algorithm Comparison</div>
+          <p style="font-size:0.8rem;color:var(--muted);margin-bottom:18px">
+            Runs all algorithms on current processes. Round Robin uses quantum = <span id="cmp-quantum">2</span>.
+          </p>
+          <button class="btn btn-primary" onclick="runCompare()" style="margin-bottom:20px">
+            ⚖️ Compare All Algorithms
+          </button>
+          <div class="compare-grid" id="compare-grid">
+            <div style="color:var(--muted);font-size:0.82rem;grid-column:1/-1">
+              No comparison data yet. Add processes and click Compare.
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- end right-panel -->
+  </div>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div class="toast-container" id="toast-container"></div>
+
+<script>
+/* ============================================================
+   STATE
+   ============================================================ */
+let processes = [];       // { pid, arrival, burst, priority, color }
+let lastResult = null;    // last simulation result
+let stepIndex  = 0;       // current step in step animation
+let playTimer  = null;    // setInterval handle
+
+// Process color palette
+const COLORS = [
+  '#4f8ef7','#a259ff','#2dd4a0','#f7c948','#f76f6f',
+  '#38bdf8','#fb923c','#e879f9','#86efac','#fda4af',
+  '#67e8f9','#c4b5fd','#6ee7b7','#fcd34d','#fca5a5',
+];
+let colorIdx = 0;
+
+/* ============================================================
+   ALGORITHM NOTES
+   ============================================================ */
+const ALGO_NOTES = {
+  fcfs:        'Processes are scheduled in order of arrival time. Simple but can cause convoy effect.',
+  sjf_np:      'Non-preemptive: once a process starts, it runs to completion. Picks shortest burst at decision points.',
+  sjf_p:       'Preemptive (SRTF): a running process can be preempted if a shorter job arrives.',
+  rr:          'Each process gets a fixed time slice (quantum). Preemptive and fair for interactive systems.',
+  priority_np: 'Non-preemptive: process with the highest priority (lowest number) is selected; runs to completion.',
+  priority_p:  'Preemptive: if a higher-priority process arrives, it preempts the current process.',
+};
+
+/* ============================================================
+   ON LOAD
+   ============================================================ */
+window.onload = () => {
+  onAlgoChange();
+  renderProcessList();
+};
+
+/* ============================================================
+   PROCESS MANAGEMENT
+   ============================================================ */
+function addProcess() {
+  const pid      = document.getElementById('in-pid').value.trim() || `P${processes.length+1}`;
+  const arrival  = parseInt(document.getElementById('in-arrival').value) || 0;
+  const burst    = parseInt(document.getElementById('in-burst').value);
+  const priority = parseInt(document.getElementById('in-priority').value) || 1;
+
+  if (!burst || burst <= 0) return toast('Burst time must be ≥ 1', 'error');
+  if (arrival < 0)          return toast('Arrival time must be ≥ 0', 'error');
+  if (processes.find(p => p.pid === pid)) return toast(`PID "${pid}" already exists`, 'error');
+
+  processes.push({
+    pid, arrival, burst, priority,
+    color: COLORS[colorIdx % COLORS.length]
+  });
+  colorIdx++;
+  renderProcessList();
+  clearInputs();
+  toast(`Process ${pid} added`, 'success');
+}
+
+function removeProcess(pid) {
+  processes = processes.filter(p => p.pid !== pid);
+  renderProcessList();
+}
+
+function clearInputs() {
+  ['in-pid','in-arrival','in-burst','in-priority'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('in-pid').focus();
+}
+
+function clearAll() {
+  processes = [];
+  colorIdx  = 0;
+  renderProcessList();
+  hideResults();
+  toast('All processes cleared', 'success');
+}
+
+function loadSample() {
+  clearAll();
+  const sample = [
+    { pid:'P1', arrival:0, burst:7, priority:3 },
+    { pid:'P2', arrival:2, burst:4, priority:1 },
+    { pid:'P3', arrival:4, burst:1, priority:4 },
+    { pid:'P4', arrival:5, burst:4, priority:2 },
+    { pid:'P5', arrival:7, burst:2, priority:5 },
+  ];
+  sample.forEach(p => {
+    processes.push({ ...p, color: COLORS[colorIdx % COLORS.length] });
+    colorIdx++;
+  });
+  renderProcessList();
+  toast('Sample data loaded (5 processes)', 'success');
+}
+
+/* ============================================================
+   RENDER PROCESS LIST
+   ============================================================ */
+function renderProcessList() {
+  const tbody   = document.getElementById('process-tbody');
+  const noProc  = document.getElementById('no-process');
+  const list    = document.getElementById('process-list');
+
+  if (processes.length === 0) {
+    noProc.style.display = 'block';
+    list.style.display   = 'none';
+    return;
+  }
+  noProc.style.display = 'none';
+  list.style.display   = 'block';
+
+  tbody.innerHTML = processes.map(p => `
+    <tr>
+      <td><span class="pid-badge" style="background:${p.color}">${p.pid}</span></td>
+      <td>${p.arrival}</td>
+      <td>${p.burst}</td>
+      <td>${p.priority}</td>
+      <td>
+        <button class="btn btn-danger btn-sm" onclick="removeProcess('${p.pid}')">✕</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+/* ============================================================
+   ALGORITHM SELECTOR
+   ============================================================ */
+function onAlgoChange() {
+  const algo = document.getElementById('algo-select').value;
+  const qf   = document.getElementById('quantum-field');
+  const note = document.getElementById('algo-note');
+  qf.classList.toggle('show', algo === 'rr');
+  note.textContent = ALGO_NOTES[algo] || '';
+}
+
+/* ============================================================
+   RUN SIMULATION
+   ============================================================ */
+function runSimulation() {
+  if (processes.length === 0) return toast('Add at least one process first', 'error');
+  const algo    = document.getElementById('algo-select').value;
+  const quantum = parseInt(document.getElementById('in-quantum').value) || 2;
+  const result  = schedule(algo, processes, quantum);
+  lastResult = result;
+  displayResults(result, algo);
+  toast('Simulation complete ✓', 'success');
+}
+
+/* ============================================================
+   SCHEDULING ALGORITHMS
+   ============================================================ */
+
+/**
+ * Main dispatcher — clones processes so originals are unchanged.
+ * Returns: { gantt: [{pid, start, end, color, idle}], stats: [{pid,arrival,burst,completion,tat,wt}] }
+ */
+function schedule(algo, procs, quantum) {
+  // Deep-clone with all fields
+  const ps = procs.map(p => ({ ...p, remaining: p.burst }));
+  switch(algo) {
+    case 'fcfs':        return fcfs(ps);
+    case 'sjf_np':      return sjf_np(ps);
+    case 'sjf_p':       return sjf_p(ps);
+    case 'rr':          return roundRobin(ps, quantum);
+    case 'priority_np': return priority_np(ps);
+    case 'priority_p':  return priority_p(ps);
+    default:            return fcfs(ps);
+  }
+}
+
+/* ---- helpers ---- */
+function buildStats(ps, completionMap) {
+  return ps.map(p => {
+    const completion = completionMap[p.pid];
+    const tat = completion - p.arrival;
+    const wt  = tat - p.burst;
+    return { pid:p.pid, arrival:p.arrival, burst:p.burst, completion, tat, wt, color:p.color };
+  });
+}
+
+function mergeGantt(gantt) {
+  // Merge consecutive identical process segments
+  const merged = [];
+  for (const seg of gantt) {
+    if (merged.length && merged[merged.length-1].pid === seg.pid)
+      merged[merged.length-1].end = seg.end;
+    else merged.push({ ...seg });
+  }
+  return merged;
+}
+
+/* ---- 1. FCFS ---- */
+function fcfs(ps) {
+  const sorted = [...ps].sort((a,b) => a.arrival - b.arrival || a.pid.localeCompare(b.pid));
+  let time = 0, gantt = [], completionMap = {};
+  for (const p of sorted) {
+    if (time < p.arrival) { gantt.push({ pid:'Idle', start:time, end:p.arrival, idle:true }); time = p.arrival; }
+    gantt.push({ pid:p.pid, start:time, end:time+p.burst, color:p.color });
+    time += p.burst;
+    completionMap[p.pid] = time;
+  }
+  return { gantt: mergeGantt(gantt), stats: buildStats(ps, completionMap) };
+}
+
+/* ---- 2. SJF Non-Preemptive ---- */
+function sjf_np(ps) {
+  const remaining = [...ps];
+  let time = 0, gantt = [], completionMap = {};
+  while (remaining.length) {
+    const available = remaining.filter(p => p.arrival <= time);
+    if (!available.length) {
+      const next = remaining.reduce((a,b) => a.arrival < b.arrival ? a : b);
+      gantt.push({ pid:'Idle', start:time, end:next.arrival, idle:true });
+      time = next.arrival;
+      continue;
+    }
+    const p = available.reduce((a,b) => a.burst < b.burst ? a : b);
+    gantt.push({ pid:p.pid, start:time, end:time+p.burst, color:p.color });
+    time += p.burst;
+    completionMap[p.pid] = time;
+    remaining.splice(remaining.indexOf(p), 1);
+  }
+  return { gantt: mergeGantt(gantt), stats: buildStats(ps, completionMap) };
+}
+
+/* ---- 3. SJF Preemptive (SRTF) ---- */
+function sjf_p(ps) {
+  const procs = ps.map(p => ({ ...p }));
+  let time = 0, gantt = [], completionMap = {};
+  const totalBurst = procs.reduce((s,p) => s+p.burst, 0);
+  const end = procs.reduce((m,p) => Math.max(m, p.arrival), 0) + totalBurst;
+  let current = null;
+  for (let t = 0; t <= end; t++) {
+    const arrived = procs.filter(p => p.arrival <= t && p.remaining > 0);
+    if (!arrived.length) {
+      if (gantt.length && gantt[gantt.length-1].pid !== 'Idle')
+        gantt.push({ pid:'Idle', start:t, end:t+1, idle:true });
+      else if (gantt.length) gantt[gantt.length-1].end = t+1;
+      current = null; continue;
+    }
+    const shortest = arrived.reduce((a,b) => a.remaining < b.remaining ? a : b);
+    if (!current || current !== shortest.pid) {
+      gantt.push({ pid:shortest.pid, start:t, end:t+1, color:shortest.color });
+      current = shortest.pid;
+    } else {
+      gantt[gantt.length-1].end = t+1;
+    }
+    shortest.remaining--;
+    if (shortest.remaining === 0) { completionMap[shortest.pid] = t+1; }
+  }
+  return { gantt: mergeGantt(gantt), stats: buildStats(ps, completionMap) };
+}
+
+/* ---- 4. Round Robin ---- */
+function roundRobin(ps, quantum) {
+  const queue = [];
+  const procs = ps.map(p => ({ ...p }));
+  let time = 0, gantt = [], completionMap = {};
+  let remaining = [...procs].sort((a,b) => a.arrival - b.arrival);
+  let arrived = [];
+
+  while (remaining.length || queue.length) {
+    // Enqueue newly arrived processes
+    while (remaining.length && remaining[0].arrival <= time) {
+      arrived.push(remaining.shift());
+    }
+    if (!arrived.length) {
+      const next = remaining[0];
+      gantt.push({ pid:'Idle', start:time, end:next.arrival, idle:true });
+      time = next.arrival;
+      while (remaining.length && remaining[0].arrival <= time) arrived.push(remaining.shift());
+    }
+    const p = arrived.shift();
+    const exec = Math.min(p.remaining, quantum);
+    gantt.push({ pid:p.pid, start:time, end:time+exec, color:p.color });
+    time += exec;
+    p.remaining -= exec;
+    // Enqueue any that arrived during this slice
+    while (remaining.length && remaining[0].arrival <= time) arrived.push(remaining.shift());
+    if (p.remaining > 0) arrived.push(p);
+    else completionMap[p.pid] = time;
+  }
+  return { gantt: mergeGantt(gantt), stats: buildStats(ps, completionMap) };
+}
+
+/* ---- 5. Priority Non-Preemptive ---- */
+function priority_np(ps) {
+  const remaining = [...ps];
+  let time = 0, gantt = [], completionMap = {};
+  while (remaining.length) {
+    const available = remaining.filter(p => p.arrival <= time);
+    if (!available.length) {
+      const next = remaining.reduce((a,b) => a.arrival < b.arrival ? a : b);
+      gantt.push({ pid:'Idle', start:time, end:next.arrival, idle:true });
+      time = next.arrival; continue;
+    }
+    const p = available.reduce((a,b) => a.priority < b.priority ? a : b);
+    gantt.push({ pid:p.pid, start:time, end:time+p.burst, color:p.color });
+    time += p.burst;
+    completionMap[p.pid] = time;
+    remaining.splice(remaining.indexOf(p), 1);
+  }
+  return { gantt: mergeGantt(gantt), stats: buildStats(ps, completionMap) };
+}
+
+/* ---- 6. Priority Preemptive ---- */
+function priority_p(ps) {
+  const procs = ps.map(p => ({ ...p }));
+  let time = 0, gantt = [], completionMap = {};
+  const totalBurst = procs.reduce((s,p) => s+p.burst, 0);
+  const maxTime = procs.reduce((m,p) => Math.max(m,p.arrival),0) + totalBurst + 1;
+  let current = null;
+  for (let t = 0; t < maxTime; t++) {
+    const arrived = procs.filter(p => p.arrival <= t && p.remaining > 0);
+    if (!arrived.length) {
+      if (!gantt.length || gantt[gantt.length-1].pid !== 'Idle')
+        gantt.push({ pid:'Idle', start:t, end:t+1, idle:true });
+      else gantt[gantt.length-1].end = t+1;
+      current = null; continue;
+    }
+    const best = arrived.reduce((a,b) => a.priority < b.priority ? a : b);
+    if (!current || current !== best.pid) {
+      gantt.push({ pid:best.pid, start:t, end:t+1, color:best.color });
+      current = best.pid;
+    } else {
+      gantt[gantt.length-1].end = t+1;
+    }
+    best.remaining--;
+    if (best.remaining === 0) { completionMap[best.pid] = t+1; }
+  }
+  return { gantt: mergeGantt(gantt), stats: buildStats(ps, completionMap) };
+}
+
+/* ============================================================
+   DISPLAY RESULTS
+   ============================================================ */
+const ALGO_LABELS = {
+  fcfs:'FCFS', sjf_np:'SJF (NP)', sjf_p:'SJF-P / SRTF',
+  rr:'Round Robin', priority_np:'Priority (NP)', priority_p:'Priority (P)'
+};
+
+function displayResults(result, algo) {
+  document.getElementById('results-empty').style.display = 'none';
+  document.getElementById('results-output').style.display = 'flex';
+
+  // Label
+  document.getElementById('gantt-algo-label').textContent = ALGO_LABELS[algo] || algo;
+
+  // Init step animation
+  stepIndex = 0;
+  stopPlay();
+  renderGanttStep(result.gantt, stepIndex);
+
+  // Stats table
+  const tbody = document.getElementById('stats-tbody');
+  tbody.innerHTML = result.stats.map(s => `
+    <tr>
+      <td><span class="pid-badge" style="background:${s.color}">${s.pid}</span></td>
+      <td>${s.arrival}</td>
+      <td>${s.burst}</td>
+      <td><strong>${s.completion}</strong></td>
+      <td>${s.tat}</td>
+      <td>${s.wt}</td>
+    </tr>
+  `).join('');
+
+  // Averages
+  const avgWT  = (result.stats.reduce((s,p) => s+p.wt, 0)  / result.stats.length).toFixed(2);
+  const avgTAT = (result.stats.reduce((s,p) => s+p.tat, 0) / result.stats.length).toFixed(2);
+  document.getElementById('avg-wt').textContent  = avgWT;
+  document.getElementById('avg-tat').textContent = avgTAT;
+}
+
+function hideResults() {
+  document.getElementById('results-empty').style.display = 'block';
+  document.getElementById('results-output').style.display = 'none';
+}
+
+/* ============================================================
+   GANTT CHART RENDERING + STEP ANIMATION
+   ============================================================ */
+function renderGanttStep(gantt, upTo) {
+  const container = document.getElementById('gantt-chart');
+  container.innerHTML = '';
+  const total = gantt.length;
+  const show  = gantt.slice(0, upTo + 1);
+
+  // Calculate max time for bar widths
+  const maxTime = gantt[gantt.length-1]?.end || 1;
+
+  show.forEach((seg, i) => {
+    const duration = seg.end - seg.start;
+    const widthPx  = Math.max(40, duration * 34);
+    const bar      = document.createElement('div');
+    bar.className  = 'gantt-bar' + (seg.idle ? ' idle' : '');
+    bar.style.width = widthPx + 'px';
+    bar.style.animationDelay = (i * 0.04) + 's';
+    if (!seg.idle) bar.style.background = seg.color
+      ? `linear-gradient(145deg, ${seg.color}dd, ${seg.color}99)` : '';
+    bar.innerHTML = `
+      <span>${seg.idle ? 'Idle' : seg.pid}</span>
+      <span class="time-label">${seg.start}</span>
+      ${i === show.length-1 ? `<span class="time-end">${seg.end}</span>` : ''}
+    `;
+    container.appendChild(bar);
+  });
+
+  // Update step info
+  const cur = gantt[upTo];
+  document.getElementById('step-info').textContent =
+    `Step ${upTo+1} / ${total}  |  t=${cur?.start}→${cur?.end}`;
+  document.getElementById('step-progress').value = ((upTo+1)/total)*100;
+}
+
+function stepPrev() {
+  if (!lastResult) return;
+  stepIndex = Math.max(0, stepIndex - 1);
+  renderGanttStep(lastResult.gantt, stepIndex);
+}
+function stepNext() {
+  if (!lastResult) return;
+  stepIndex = Math.min(lastResult.gantt.length - 1, stepIndex + 1);
+  renderGanttStep(lastResult.gantt, stepIndex);
+}
+function showAllSteps() {
+  if (!lastResult) return;
+  stepIndex = lastResult.gantt.length - 1;
+  renderGanttStep(lastResult.gantt, stepIndex);
+}
+function togglePlay() {
+  if (playTimer) { stopPlay(); return; }
+  document.getElementById('btn-play').textContent = '⏸ Pause';
+  playTimer = setInterval(() => {
+    if (!lastResult || stepIndex >= lastResult.gantt.length - 1) { stopPlay(); return; }
+    stepIndex++;
+    renderGanttStep(lastResult.gantt, stepIndex);
+  }, 500);
+}
+function stopPlay() {
+  clearInterval(playTimer); playTimer = null;
+  document.getElementById('btn-play').textContent = '▶ Play';
+}
+
+/* ============================================================
+   COMPARE ALL ALGORITHMS
+   ============================================================ */
+function runCompare() {
+  if (processes.length === 0) return toast('Add processes first', 'error');
+  const quantum = parseInt(document.getElementById('in-quantum').value) || 2;
+  document.getElementById('cmp-quantum').textContent = quantum;
+
+  const algos = ['fcfs','sjf_np','sjf_p','rr','priority_np','priority_p'];
+  const results = algos.map(a => {
+    const r = schedule(a, processes, quantum);
+    const avgWT  = +(r.stats.reduce((s,p) => s+p.wt,  0) / r.stats.length).toFixed(2);
+    const avgTAT = +(r.stats.reduce((s,p) => s+p.tat, 0) / r.stats.length).toFixed(2);
+    return { algo: a, label: ALGO_LABELS[a], avgWT, avgTAT };
+  });
+
+  const maxWT  = Math.max(...results.map(r => r.avgWT));
+  const maxTAT = Math.max(...results.map(r => r.avgTAT));
+  // Best = lowest
+  const bestWT  = Math.min(...results.map(r => r.avgWT));
+  const bestTAT = Math.min(...results.map(r => r.avgTAT));
+
+  const grid = document.getElementById('compare-grid');
+  grid.innerHTML = results.map(r => `
+    <div class="compare-card" onclick="loadAlgoResult('${r.algo}',${quantum})">
+      <h4>${r.label}
+        ${r.avgWT === bestWT ? ' <span style="color:var(--green);font-size:0.65rem">★ BEST WT</span>' : ''}
+        ${r.avgTAT === bestTAT ? ' <span style="color:var(--accent);font-size:0.65rem">★ BEST TAT</span>' : ''}
+      </h4>
+      <div class="compare-bar-row">
+        <span class="compare-bar-label">WT</span>
+        <div class="compare-bar-track">
+          <div class="compare-bar-fill" style="width:${(r.avgWT/maxWT*100)||0}%;background:var(--green)"></div>
+        </div>
+        <span class="compare-bar-val">${r.avgWT}</span>
+      </div>
+      <div class="compare-bar-row">
+        <span class="compare-bar-label">TAT</span>
+        <div class="compare-bar-track">
+          <div class="compare-bar-fill" style="width:${(r.avgTAT/maxTAT*100)||0}%;background:var(--accent)"></div>
+        </div>
+        <span class="compare-bar-val">${r.avgTAT}</span>
+      </div>
+    </div>
+  `).join('');
+
+  toast('Comparison complete ✓', 'success');
+}
+
+function loadAlgoResult(algo, quantum) {
+  // Load that algorithm's full result into the simulation tab
+  const result = schedule(algo, processes, quantum);
+  lastResult = result;
+  displayResults(result, algo);
+  switchTab('simulation');
+  document.getElementById('algo-select').value = algo;
+  onAlgoChange();
+  toast(`Loaded ${ALGO_LABELS[algo]} results`, 'success');
+}
+
+/* ============================================================
+   TABS
+   ============================================================ */
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === 'tab-'+name));
+}
+
+/* ============================================================
+   TOAST NOTIFICATIONS
+   ============================================================ */
+function toast(msg, type='info') {
+  const container = document.getElementById('toast-container');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  const icon = type==='error' ? '⚠️' : type==='success' ? '✓' : 'ℹ️';
+  el.innerHTML = `<span>${icon}</span><span>${msg}</span>`;
+  container.appendChild(el);
+  setTimeout(() => { el.style.opacity='0'; el.style.transition='opacity 0.3s'; setTimeout(()=>el.remove(),300); }, 2800);
+}
+
+/* ============================================================
+   KEYBOARD SHORTCUT
+   ============================================================ */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.tagName === 'INPUT') addProcess();
+  if (e.key === 'ArrowRight' && lastResult) stepNext();
+  if (e.key === 'ArrowLeft'  && lastResult) stepPrev();
+});
+</script>
+</body>
+</html>
